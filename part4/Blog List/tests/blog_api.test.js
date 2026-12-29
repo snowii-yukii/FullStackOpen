@@ -90,6 +90,20 @@ test('missing likes property defaults to 0', async () => {
   expect(response.body.likes).toBe(0)
 })
 
+test('title or url properties are missing from the request data responds 400 Bad Request', async () => {
+  const newBlog = {
+    author: 'Guiltythree'
+  }
+
+  const response = await api
+    .post('/api/blogs')
+    .send(newBlog)
+    .expect(400)
+    .expect('Content-Type', /application\/json/)
+
+  expect(response.status).toBe(400)
+})
+
 afterAll(async () => {
   await mongoose.connection.close()
 })
