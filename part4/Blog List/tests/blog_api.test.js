@@ -105,11 +105,6 @@ test('title or url properties are missing from the request data responds 400 Bad
 })
 
 describe('DELETE /api/blogs/:id', () => {
-  beforeEach(async () => {
-    await Blog.deleteMany({})
-    await Blog.insertMany(initialBlogs)
-  })
-
 
   test('succeeds with status 204 if id is valid and exists', async () => {
     const blogsAtStart = await Blog.find({})
@@ -153,6 +148,33 @@ describe('DELETE /api/blogs/:id', () => {
     expect(blogsAtEnd).toHaveLength(initialBlogs.length)
   })
 
+})
+
+describe('PUT /api/blog/:id', () => {
+  test('succeeds with status 200 and updates likes when id is valid', async () => {
+    const blogsAtStart = await Blog.find({})
+    const blogToUpdate = blogsAtStart[0]
+
+    const updatedPayLoad = {
+      title: blogToUpdate.title,
+      author: blogToUpdate.author,
+      url: blogToUpdate.url,
+      likes: blogToUpdate.likes + 10
+    }
+
+    const res = await api
+      .put(`/api/blogs/${blogToUpdate.id}`)
+      .send(updatedPayLoad)
+      .expect(200)
+      .expect('Content-Type', /application\/json/)
+
+      expect(res.body.likes).toBe(blogToUpdate.likes + 10)
+      expect(res.body.id).toBe(blogToUpdate.id)
+
+      const blogsAtEnd = await Blog.find({})
+      const savedBlog = blogsAtEnd.find(b => b.id === blogToUpdate.id)
+      expect(savedBlog.likes).toBe(blogToUpdate.likes + 10)
+  })
 })
 
 afterAll(async () => {
