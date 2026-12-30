@@ -17,4 +17,18 @@ blogsRouter.post('/', async (request, response, next) => {
   }
 })
 
+blogsRouter.delete('/:id', async (request, response, next) => {
+  try {
+    const deletedBlog = await Blog.findByIdAndDelete(request.params.id)
+
+    if (!deletedBlog) {
+      return response.status(404).json({ error: 'blog post not found' })
+    }
+
+    return response.status(204).end()
+  } catch (error) {
+    return next(error)
+  }
+})
+
 module.exports = blogsRouter

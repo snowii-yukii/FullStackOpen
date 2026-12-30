@@ -104,6 +104,57 @@ test('title or url properties are missing from the request data responds 400 Bad
   expect(response.status).toBe(400)
 })
 
+describe('DELETE /api/blogs/:id', () => {
+  beforeEach(async () => {
+    await Blog.deleteMany({})
+    await Blog.insertMany(initialBlogs)
+  })
+
+
+  test('succeeds with status 204 if id is valid and exists', async () => {
+    const blogsAtStart = await Blog.find({})
+    const blogToDelete = blogsAtStart[0]
+
+    await api
+      .delete(`/api/blogs/${blogToDelete.id}`)
+      .expect(204)
+
+      const blogsAtEnd = await Blog.find({})
+      expect(blogsAtEnd).toHaveLength(initialBlogs.length - 1)
+
+      const ids = blogsAtEnd.map(b => b.id)
+      expect(ids).not.toContain(blogToDelete.id)
+  })
+
+  test('fails with status code 404 if blog does not exist', async () => {
+    const nonExistent = new Blog({
+      title: 'Temp',
+      author: 'Ghost',
+      url: 'https://example.com/temp'
+    })
+
+    await nonExistent.save()
+    await Blog.findByIdAndDelete(nonExistent.id)
+
+    await api
+      .delete(`/api/blogs/${nonExistent.id}`)
+      .expect(404)
+
+      const blogsAtEnd = await Blog.find({})
+      expect(blogsAtEnd).toHaveLength(initialBlogs.length)
+  })
+
+  test('fails with status code 400 if id is malformatted', async () => {
+    await api
+      .delete('/api/blogs/invalid-id-123')
+      .expect(400)
+
+    const blogsAtEnd = await Blog.find({})
+    expect(blogsAtEnd).toHaveLength(initialBlogs.length)
+  })
+
+})
+
 afterAll(async () => {
   await mongoose.connection.close()
 })
