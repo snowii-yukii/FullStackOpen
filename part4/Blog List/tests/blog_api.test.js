@@ -7,27 +7,28 @@ const bcrypt = require('bcryptjs')
 const User = require('../models/user')
 const helper = require('./test_helper')
 
-const initialBlogs = [
-  {
-    title: 'First blog post',
-    author: 'Author One',
-    url: 'http://example.com/one',
-    likes: 5
-  },
-  {
-    title: 'Second blog post',
-    author: 'Author Two',
-    url: 'http://example.com/two',
-    likes: 12
-  }
-]
+let token = null
 
 describe('GET/POST/DELETE/PUT /api/blogs', () => {
   beforeEach(async () => {
     await Blog.deleteMany({})
-    const blogObjects = initialBlogs.map(blog => new Blog(blog))
-    const promiseArray = blogObjects.map(blog => blog.save())
-    await Promise.all(promiseArray)
+    await User.deleteMany({})
+    const passwordHash = await bcrypt.hash('sekret', 10)
+    const user = new User({ username: 'root', name: 'Superuser', passwordHash })
+    await user.save()
+
+    const loginResponse = await api
+      .post('/api/login')
+      .send({ username: 'root', password: 'sekret' })
+      .expect(200)
+
+    token = loginResponse.body.token
+
+    const blogsWithUser = helper.initialBlogs.map((blog) => ({
+      ...blog,
+      user: user._id,
+    }))
+    await Blog.insertMany(blogsWithUser)
   })
 
   test('blogs are returned as json and correct amount is returned', async () => {
@@ -36,8 +37,7 @@ describe('GET/POST/DELETE/PUT /api/blogs', () => {
       .expect(200)
       .expect('Content-Type', /application\/json/)
 
-
-    expect(response.body).toHaveLength(initialBlogs.length)
+    expect(response.body).toHaveLength(helper.initialBlogs.length)
   })
 
   test('a valid blog can be added via POST /api/blogs', async () => {
@@ -45,35 +45,54 @@ describe('GET/POST/DELETE/PUT /api/blogs', () => {
       title: 'Third blog post',
       author: 'Author Three',
       url: 'http://example.com/three',
-      likes: 8
+      likes: 8,
     }
 
     const response = await api
       .post('/api/blogs')
+      .set('Authorization', `Bearer ${token}`)
       .send(newBlog)
       .expect(201)
       .expect('Content-Type', /application\/json/)
 
     const blogsAtEnd = await Blog.find({})
-    expect(blogsAtEnd).toHaveLength(initialBlogs.length + 1)
+    expect(blogsAtEnd).toHaveLength(helper.initialBlogs.length + 1)
 
-    const titles = blogsAtEnd.map(blog => blog.title)
+    const titles = blogsAtEnd.map((blog) => blog.title)
     expect(titles).toContain('Third blog post')
 
-    const savedBlog = blogsAtEnd.find(blog => blog.title === 'Third blog post')
+    const savedBlog = blogsAtEnd.find((blog) => blog.title === 'Third blog post')
     expect(savedBlog.author).toBe(newBlog.author)
     expect(savedBlog.url).toBe(newBlog.url)
     expect(savedBlog.likes).toBe(newBlog.likes)
     expect(response.body.title).toBe(newBlog.title)
   })
 
+  test('fails with status code 401 Unauthorized if token is not provided', async () => {
+    const newBlog = {
+      title: 'Unauthorized blog post',
+      author: 'Anonymous',
+      url: 'http://example.com/unauth',
+      likes: 2,
+    }
+
+    const response = await api
+      .post('/api/blogs')
+      .send(newBlog)
+      .expect(401)
+      .expect('Content-Type', /application\/json/)
+
+    expect(response.body.error).toBeDefined()
+
+    const blogsAtEnd = await Blog.find({})
+    expect(blogsAtEnd).toHaveLength(helper.initialBlogs.length)
+  })
+
   test('blog posts have an id property instead of _id', async () => {
     const response = await api.get('/api/blogs')
 
-    expect(response.body).toHaveLength(initialBlogs.length)
-    
+    expect(response.body).toHaveLength(helper.initialBlogs.length)
     expect(response.body[0].id).toBeDefined()
-
     expect(response.body[0]._id).toBeUndefined()
   })
 
@@ -86,6 +105,7 @@ describe('GET/POST/DELETE/PUT /api/blogs', () => {
 
     const response = await api
       .post('/api/blogs')
+      .set('Authorization', `Bearer ${token}`)
       .send(newBlog)
       .expect(201)
       .expect('Content-Type', /application\/json/)
@@ -95,11 +115,12 @@ describe('GET/POST/DELETE/PUT /api/blogs', () => {
 
   test('title or url properties are missing from the request data responds 400 Bad Request', async () => {
     const newBlog = {
-      author: 'Guiltythree'
+      author: 'Guiltythree',
     }
 
     const response = await api
       .post('/api/blogs')
+      .set('Authorization', `Bearer ${token}`)
       .send(newBlog)
       .expect(400)
       .expect('Content-Type', /application\/json/)
@@ -108,27 +129,27 @@ describe('GET/POST/DELETE/PUT /api/blogs', () => {
   })
 
   describe('DELETE /api/blogs/:id', () => {
-
     test('succeeds with status 204 if id is valid and exists', async () => {
       const blogsAtStart = await Blog.find({})
       const blogToDelete = blogsAtStart[0]
 
       await api
         .delete(`/api/blogs/${blogToDelete.id}`)
+        .set('Authorization', `Bearer ${token}`)
         .expect(204)
 
-        const blogsAtEnd = await Blog.find({})
-        expect(blogsAtEnd).toHaveLength(initialBlogs.length - 1)
+      const blogsAtEnd = await Blog.find({})
+      expect(blogsAtEnd).toHaveLength(helper.initialBlogs.length - 1)
 
-        const ids = blogsAtEnd.map(b => b.id)
-        expect(ids).not.toContain(blogToDelete.id)
+      const ids = blogsAtEnd.map((b) => b.id)
+      expect(ids).not.toContain(blogToDelete.id)
     })
 
     test('fails with status code 404 if blog does not exist', async () => {
       const nonExistent = new Blog({
         title: 'Temp',
         author: 'Ghost',
-        url: 'https://example.com/temp'
+        url: 'https://example.com/temp',
       })
 
       await nonExistent.save()
@@ -136,21 +157,22 @@ describe('GET/POST/DELETE/PUT /api/blogs', () => {
 
       await api
         .delete(`/api/blogs/${nonExistent.id}`)
+        .set('Authorization', `Bearer ${token}`)
         .expect(404)
 
-        const blogsAtEnd = await Blog.find({})
-        expect(blogsAtEnd).toHaveLength(initialBlogs.length)
+      const blogsAtEnd = await Blog.find({})
+      expect(blogsAtEnd).toHaveLength(helper.initialBlogs.length)
     })
 
     test('fails with status code 400 if id is malformatted', async () => {
       await api
         .delete('/api/blogs/invalid-id-123')
+        .set('Authorization', `Bearer ${token}`)
         .expect(400)
 
       const blogsAtEnd = await Blog.find({})
-      expect(blogsAtEnd).toHaveLength(initialBlogs.length)
+      expect(blogsAtEnd).toHaveLength(helper.initialBlogs.length)
     })
-
   })
 
   describe('PUT /api/blogs/:id', () => {
@@ -162,7 +184,7 @@ describe('GET/POST/DELETE/PUT /api/blogs', () => {
         title: blogToUpdate.title,
         author: blogToUpdate.author,
         url: blogToUpdate.url,
-        likes: blogToUpdate.likes + 10
+        likes: blogToUpdate.likes + 10,
       }
 
       const res = await api
@@ -171,16 +193,15 @@ describe('GET/POST/DELETE/PUT /api/blogs', () => {
         .expect(200)
         .expect('Content-Type', /application\/json/)
 
-        expect(res.body.likes).toBe(blogToUpdate.likes + 10)
-        expect(res.body.id).toBe(blogToUpdate.id)
+      expect(res.body.likes).toBe(blogToUpdate.likes + 10)
+      expect(res.body.id).toBe(blogToUpdate.id)
 
-        const blogsAtEnd = await Blog.find({})
-        const savedBlog = blogsAtEnd.find(b => b.id === blogToUpdate.id)
-        expect(savedBlog.likes).toBe(blogToUpdate.likes + 10)
+      const blogsAtEnd = await Blog.find({})
+      const savedBlog = blogsAtEnd.find((b) => b.id === blogToUpdate.id)
+      expect(savedBlog.likes).toBe(blogToUpdate.likes + 10)
     })
   })
 })
-// to describe
 
 describe('when there is initially one user in db', () => {
   beforeEach(async () => {
@@ -212,7 +233,7 @@ describe('when there is initially one user in db', () => {
     const usersAtEnd = await helper.usersInDb()
     expect(usersAtEnd).toHaveLength(usersAtStart.length + 1)
 
-    const usernames = usersAtEnd.map(u => u.username)
+    const usernames = usersAtEnd.map((u) => u.username)
     expect(usernames).toContain(newUser.username)
     expect(res.body.passwordHash).toBeUndefined()
   })
@@ -292,8 +313,6 @@ describe('when there is initially one user in db', () => {
     expect(usersAtEnd).toHaveLength(usersAtStart.length)
   })
 })
-
-
 
 afterAll(async () => {
   await mongoose.connection.close()

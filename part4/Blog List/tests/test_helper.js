@@ -11,7 +11,24 @@ const usersInDb = async () => {
   return users.map(u => u.toJSON())
 }
 
+const initialBlogs = [
+  {
+    title: 'First blog post',
+    author: 'Author One',
+    url: 'http://example.com/one',
+    likes: 5
+  },
+  {
+    title: 'Second blog post',
+    author: 'Author Two',
+    url: 'http://example.com/two',
+    likes: 12
+  }
+]
+
+
 module.exports = {
   blogsInDb,
-  usersInDb
+  usersInDb,
+  initialBlogs
 }
