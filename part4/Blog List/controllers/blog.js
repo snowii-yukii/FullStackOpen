@@ -22,8 +22,18 @@ blogsRouter.get('/', async (request, response) => {
 blogsRouter.post('/', async (request, response, next) => {
   try {
     const body = request.body
+    const token = getTokenFrom(request)
 
-    const user = await User.findOne({})
+    if (!token) {
+      return response.status(401).json({ error: 'token missing' })
+    }
+
+    const decodedToken = jwt.verify(token, process.env.SECRET)
+    if (!decodedToken.id) {
+      return response.status(401).json({ error: 'token invalid' })
+    }
+
+    const user = await User.findById({ decodedToken })
     if (!user) {
       return response.status(400).json({ error: 'no user found' })
     }
