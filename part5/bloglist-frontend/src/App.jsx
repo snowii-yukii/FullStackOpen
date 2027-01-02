@@ -80,6 +80,30 @@ const App = () => {
     }
   }
 
+  const updateBlog = async (blogToUpdate) => {
+    const updatedPayload = {
+      user: typeof blogToUpdate.user === 'object'
+        ? blogToUpdate.user?.id
+        : blogToUpdate.user,
+      likes: (blogToUpdate.likes ?? 0) + 1,
+      author: blogToUpdate.author,
+      title: blogToUpdate.title,
+      url: blogToUpdate.url,
+    }
+
+    try {
+      const returnedBlog = await blogService.update(blogToUpdate.id, updatedPayload)
+      setBlogs(prevBlogs =>
+        prevBlogs.map(blog =>
+          blog.id === blogToUpdate.id ? returnedBlog : blog
+        )
+      )
+    } catch (exception) {
+      const errorMsg = exception.response?.data?.error || 'Failed to update likes'
+      notify(errorMsg, 'error')
+    }
+  }
+
   const loginForm = () => (
     <div>
       <h2>Log in to application</h2>
@@ -116,7 +140,7 @@ const App = () => {
       </p>
       <BlogForm createBlog={addBlog}/>
       {blogs.map(blog =>
-        <Blog key={blog.id} blog={blog} />
+        <Blog key={blog.id} blog={blog} handleLike={updateBlog} />
       )}
     </div>
   )

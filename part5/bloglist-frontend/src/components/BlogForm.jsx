@@ -1,65 +1,40 @@
 import { useState } from 'react'
 
-const BlogForm = ({ createBlog }) => {
-    const [title, setTitle] = useState('')
-    const [author, setAuthor] = useState('')
-    const [url, setUrl] = useState('')
-    
-    const [isVisible, setIsVisible] = useState(false)
+const Blog = ({ blog, handleLike }) => {
+  const [visible, setVisible] = useState(false)
 
-    const addBlog = (event) => {
-        event.preventDefault()
+  const blogStyle = {
+    paddingTop: 10,
+    paddingLeft: 2,
+    border: 'solid',
+    borderWidth: 1,
+    marginBottom: 5,
+  }
 
-        createBlog({
-        title,
-        author,
-        url,
-        })
+  const toggleVisibility = () => {
+    setVisible(!visible)
+  }
 
-        setIsVisible(false)
-        setTitle('')
-        setAuthor('')
-        setUrl('')
-    }
-
-    return(
-    <div>
-      <button type='button' onClick={() => setIsVisible(true)}>create new blog</button>
-      {isVisible && (
-      <form onSubmit={addBlog}>
+  return (
+    <div style={blogStyle}>
+      <div>
+        {blog.title} {blog.author}{' '}
+        <button type="button" onClick={toggleVisibility}>
+          {visible ? 'hide' : 'view'}
+        </button>
+      </div>
+      {visible && (
         <div>
-          title:
-          <input
-            type="text"
-            value={title}
-            name="Title"
-            onChange={({ target }) => setTitle(target.value)}
-          />
+          <div>{blog.url}</div>
+          <div>
+            likes {blog.likes}{' '}
+            <button type="button" onClick={handleLike}>like</button>
+          </div>
+          <div>{blog.user?.name}</div>
         </div>
-        <div>
-          author:
-          <input
-            type="text"
-            value={author}
-            name="Author"
-            onChange={({ target }) => setAuthor(target.value)}
-          />
-        </div>
-        <div>
-          url:
-          <input
-            type="text"
-            value={url}
-            name="Url"
-            onChange={({ target }) => setUrl(target.value)}
-          />
-        </div>
-        <button type="submit">create</button>
-        <button type="button" onClick={() => setIsVisible(false)} >cancel</button>
-      </form>
       )}
     </div>
   )
 }
 
-export default BlogForm
+export default Blog
