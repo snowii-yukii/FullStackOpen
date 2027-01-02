@@ -76,22 +76,20 @@ blogsRouter.delete('/:id', middleware.userExtractor, async (request, response, n
   }
 })
 
-blogsRouter.put('/:id', async (req, res, next) => {
-  const { title, author, url, likes } = req.body
+blogsRouter.put('/:id', async (request, response) => {
+  const { title, author, url, likes, user } = request.body
 
-  try {
-    const updatedBlog = await Blog.findByIdAndUpdate(
-      req.params.id,
-      { title, author, url, likes },
-      { new: true, runValidators: true, context: 'query' }
-    )
+  const updatedBlog = await Blog.findByIdAndUpdate(
+    request.params.id,
+    { title, author, url, likes, user },
+    { new: true, runValidators: true, context: 'query' }
+  ).populate('user', { username: 1, name: 1 })
 
-    if (!updatedBlog) return res.status(404).json({ error: 'blog post not found' })
-
-    return res.status(200).json(updatedBlog)
-  } catch (error) {
-    return next(error)
+  if (!updatedBlog) {
+    return response.status(404).end()
   }
+
+  response.json(updatedBlog)
 })
 
 module.exports = blogsRouter
