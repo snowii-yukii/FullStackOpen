@@ -155,6 +155,7 @@ const App = () => {
           />
         </div>
         <button type="submit">create</button>
+        <button type="button" onClick={() => setIsVisible(false)} >cancel</button>
       </form>
       )}
     </div>
