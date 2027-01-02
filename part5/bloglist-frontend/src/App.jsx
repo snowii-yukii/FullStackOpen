@@ -104,6 +104,26 @@ const App = () => {
     }
   }
 
+  const deleteBlog = async (blogToDelete) => {
+    const confirmed = window.confirm(
+      `Remove blog ${blogToDelete.title} by ${blogToDelete.author}?`
+    )
+    if (!confirmed) {
+      return
+    }
+
+    try {
+      await blogService.remove(blogToDelete.id)
+      setBlogs(prevBlogs =>
+        prevBlogs.filter(blog => blog.id !== blogToDelete.id)
+      )
+      notify(`Removed blog ${blogToDelete.title}`, 'success')
+    } catch (exception) {
+      const errorMsg = exception.response?.data?.error || 'Failed to delete blog'
+      notify(errorMsg, 'error')
+    }
+  }
+
   const loginForm = () => (
     <div>
       <h2>Log in to application</h2>
@@ -142,13 +162,20 @@ const App = () => {
           <button type="button" onClick={handleLogout}>logout</button>
         </p>
         <BlogForm createBlog={addBlog} />
-        {sortedBlogs.map(blog =>
-          <Blog
-            key={blog.id}
-            blog={blog}
-            handleLike={() => updateBlog(blog)}
-          />
-        )}
+        {sortedBlogs.map(blog => {
+          const blogOwnerId = typeof blog.user === 'object' ? blog.user?.id : blog.user
+          const canDelete = Boolean(user && blogOwnerId && blogOwnerId === user.id)
+
+          return (
+            <Blog
+              key={blog.id}
+              blog={blog}
+              canDelete={canDelete}
+              handleLike={() => updateBlog(blog)}
+              handleDelete={() => deleteBlog(blog)}
+            />
+          )
+        })}
       </div>
     )
   }
