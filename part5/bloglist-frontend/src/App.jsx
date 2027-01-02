@@ -19,6 +19,8 @@ const App = () => {
   const [notification, setNotification] = useState(null)
   const timeoutRef = useRef(null)
 
+  const [isVisible, setIsVisible] = useState(false)
+
   useEffect(() => {
     blogService.getAll().then(blogs =>
       setBlogs(blogs)
@@ -85,6 +87,7 @@ const App = () => {
       setTitle('')
       setAuthor('')
       setUrl('')
+      setIsVisible(false)
       notify(`a new blog ${newBlog.title} by ${newBlog.author} added`, 'success')
     } catch (exception) {
       const errorMsg = exception.response?.data?.error || 'Failed to add blog'
@@ -121,7 +124,8 @@ const App = () => {
 
   const blogForm = () => (
     <div>
-      <h2>create new</h2>
+      <button type='button' onClick={() => setIsVisible(true)}>create new blog</button>
+      {isVisible && (
       <form onSubmit={addBlog}>
         <div>
           title:
@@ -152,6 +156,7 @@ const App = () => {
         </div>
         <button type="submit">create</button>
       </form>
+      )}
     </div>
   )
 
