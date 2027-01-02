@@ -9,10 +9,20 @@ const App = () => {
   const [password, setPassword] = useState('')
   const [user, setUser] = useState(null)
 
+  const STORAGE_KEY = 'loggedInBlogUser'
+
   useEffect(() => {
     blogService.getAll().then(blogs =>
       setBlogs(blogs)
     )
+  }, [])
+
+  useEffect(() => {
+    const loggedUserJSON = window.localStorage.getItem(STORAGE_KEY)
+    if (loggedUserJSON) {
+      const user = JSON.parse(loggedUserJSON)
+      setUser(user)
+    }
   }, [])
 
   const handleLogin = async (event) => {
@@ -23,12 +33,21 @@ const App = () => {
         username,
         password,
       })
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(user))
       setUser(user)
       setUsername('')
       setPassword('')
+
     } catch (exception) {
       console.error('Wrong credentials', exception)
     }
+  }
+
+  const handleLogout = (e) => {
+    e.preventDefault()
+
+    window.localStorage.removeItem(STORAGE_KEY)
+    setUser(null)
   }
 
   const loginForm = () => (
@@ -65,6 +84,7 @@ const App = () => {
       {blogs.map(blog =>
         <Blog key={blog.id} blog={blog} />
       )}
+      <button type='button' onClick={handleLogout}>Log out</button>
     </div>
   )
 
