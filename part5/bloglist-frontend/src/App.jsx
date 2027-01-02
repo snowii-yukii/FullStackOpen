@@ -1,5 +1,6 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import Blog from './components/Blog'
+import Notification from './components/Notification'
 import blogService from './services/blogs'
 import loginService from './services/login'
 
@@ -14,6 +15,9 @@ const App = () => {
   const [title, setTitle] = useState('')
   const [author, setAuthor] = useState('')
   const [url, setUrl] = useState('')
+
+  const [notification, setNotification] = useState(null)
+  const timeoutRef = useRef(null)
 
   useEffect(() => {
     blogService.getAll().then(blogs =>
@@ -30,6 +34,16 @@ const App = () => {
     }
   }, [])
 
+  const notify = (message, type = 'success') => {
+    if (timeoutRef.current) {
+      clearTimeout(timeoutRef.current)
+    }
+    setNotification({ message, type })
+    timeoutRef.current = setTimeout(() => {
+      setNotification(null)
+    }, 5000)
+  }
+
   const handleLogin = async (event) => {
     event.preventDefault()
 
@@ -44,8 +58,10 @@ const App = () => {
       setUser(user)
       setUsername('')
       setPassword('')
+      notify(`Welcome back, ${user.name}!`, 'success')
     } catch (exception) {
-      console.error('Wrong credentials', exception)
+      notify('wrong username or password', 'error')
+      console.error(exception)
     }
   }
 
@@ -53,6 +69,7 @@ const App = () => {
     window.localStorage.removeItem(STORAGE_KEY)
     blogService.setToken(null)
     setUser(null)
+    notify('Logged out successfully', 'success')
   }
 
   const addBlog = async (event) => {
@@ -68,8 +85,10 @@ const App = () => {
       setTitle('')
       setAuthor('')
       setUrl('')
+      notify(`a new blog ${newBlog.title} by ${newBlog.author} added`, 'success')
     } catch (exception) {
-      console.error('Failed to create blog', exception)
+      const errorMsg = exception.response?.data?.error || 'Failed to add blog'
+      notify(errorMsg, 'error')
     }
   }
 
@@ -152,6 +171,7 @@ const App = () => {
 
   return (
     <div>
+      <Notification notification={notification} />
       {user === null ? loginForm() : blogList()}
     </div>
   )
