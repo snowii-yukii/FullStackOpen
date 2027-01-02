@@ -3,6 +3,7 @@ import Blog from './components/Blog'
 import Notification from './components/Notification'
 import blogService from './services/blogs'
 import loginService from './services/login'
+import BlogForm from './components/BlogForm'
 
 const STORAGE_KEY = 'loggedBlogappUser'
 
@@ -12,14 +13,8 @@ const App = () => {
   const [password, setPassword] = useState('')
   const [user, setUser] = useState(null)
 
-  const [title, setTitle] = useState('')
-  const [author, setAuthor] = useState('')
-  const [url, setUrl] = useState('')
-
   const [notification, setNotification] = useState(null)
   const timeoutRef = useRef(null)
-
-  const [isVisible, setIsVisible] = useState(false)
 
   useEffect(() => {
     blogService.getAll().then(blogs =>
@@ -74,20 +69,10 @@ const App = () => {
     notify('Logged out successfully', 'success')
   }
 
-  const addBlog = async (event) => {
-    event.preventDefault()
-
+  const addBlog = async (blogObject) => {
     try {
-      const newBlog = await blogService.create({
-        title,
-        author,
-        url,
-      })
+      const newBlog = await blogService.create(blogObject)
       setBlogs(blogs.concat(newBlog))
-      setTitle('')
-      setAuthor('')
-      setUrl('')
-      setIsVisible(false)
       notify(`a new blog ${newBlog.title} by ${newBlog.author} added`, 'success')
     } catch (exception) {
       const errorMsg = exception.response?.data?.error || 'Failed to add blog'
@@ -122,45 +107,6 @@ const App = () => {
     </div>
   )
 
-  const blogForm = () => (
-    <div>
-      <button type='button' onClick={() => setIsVisible(true)}>create new blog</button>
-      {isVisible && (
-      <form onSubmit={addBlog}>
-        <div>
-          title:
-          <input
-            type="text"
-            value={title}
-            name="Title"
-            onChange={({ target }) => setTitle(target.value)}
-          />
-        </div>
-        <div>
-          author:
-          <input
-            type="text"
-            value={author}
-            name="Author"
-            onChange={({ target }) => setAuthor(target.value)}
-          />
-        </div>
-        <div>
-          url:
-          <input
-            type="text"
-            value={url}
-            name="Url"
-            onChange={({ target }) => setUrl(target.value)}
-          />
-        </div>
-        <button type="submit">create</button>
-        <button type="button" onClick={() => setIsVisible(false)} >cancel</button>
-      </form>
-      )}
-    </div>
-  )
-
   const blogList = () => (
     <div>
       <h2>blogs</h2>
@@ -168,7 +114,7 @@ const App = () => {
         {user.name} logged in{' '}
         <button type="button" onClick={handleLogout}>logout</button>
       </p>
-      {blogForm()}
+      <BlogForm createBlog={addBlog}/>
       {blogs.map(blog =>
         <Blog key={blog.id} blog={blog} />
       )}
